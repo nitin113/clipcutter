@@ -9,6 +9,8 @@ require("dotenv").config();
 // Packages import karna
 const express = require("express");
 const cors = require("cors");
+// Auth routes import karna
+const authRoutes = require("./routes/authRoutes");
 
 // MongoDB connection function import karna
 const connectDB = require("./config/db");
@@ -19,6 +21,8 @@ const app = express();
 // Middleware
 app.use(cors());
 app.use(express.json());
+// Authentication routes
+app.use("/api/auth", authRoutes);
 
 // Server port
 const PORT = process.env.PORT || 5000;
