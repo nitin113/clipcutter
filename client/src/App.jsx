@@ -1,18 +1,43 @@
-// Navbar component import kar rahe hain
+// React Router import kar rahe hain
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+
+// Components import karna
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
 
+// Pages import karna
+import Signup from './pages/Signup'
+
 function App() {
   return (
-    // Main website container
-    <div className="min-h-screen bg-gray-950">
+    <BrowserRouter>
 
-      {/* Navbar component display kar rahe hain */}
-      <Navbar />
-      {/*Main Hero section*/}
-      <Hero />
+      <div className="min-h-screen bg-gray-950">
 
-    </div>
+        <Routes>
+
+          {/* Home Page */}
+          <Route
+            path="/"
+            element={
+              <>
+                <Navbar />
+                <Hero />
+              </>
+            }
+          />
+
+          {/* Signup Page */}
+          <Route
+            path="/signup"
+            element={<Signup />}
+          />
+
+        </Routes>
+
+      </div>
+
+    </BrowserRouter>
   )
 }
 
