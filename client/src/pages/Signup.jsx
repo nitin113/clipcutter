@@ -1,38 +1,73 @@
 import { useState } from 'react'
+import axios from 'axios'
+
 function Signup() {
+
+    // Form fields ke liye state
     const [name, setName] = useState("")
-const [email, setEmail] = useState("")
-const [password, setPassword] = useState("")
-const [confirmPassword, setConfirmPassword] = useState("")
+    const [email, setEmail] = useState("")
+    const [password, setPassword] = useState("")
+    const [confirmPassword, setConfirmPassword] = useState("")
 
-// Signup form submit function
-const handleSignup = (e) => {
+    // Signup form submit function
+    const handleSignup = async (e) => {
 
-    // Page reload hone se rokna
-    e.preventDefault();
+        // Page reload hone se rokna
+        e.preventDefault()
 
-    // Empty fields check karna
-    if (!name || !email || !password || !confirmPassword) {
-        alert("Please fill all fields!");
-        return;
+        // Empty fields check karna
+        if (!name || !email || !password || !confirmPassword) {
+            alert("Please fill all fields!")
+            return
+        }
+
+        // Password match check karna
+        if (password !== confirmPassword) {
+            alert("Passwords do not match!")
+            return
+        }
+
+        // Password length check karna
+        if (password.length < 8) {
+            alert("Password must be at least 8 characters!")
+            return
+        }
+
+        try {
+
+            // Backend Signup API ko data send karna
+            const response = await axios.post(
+                "http://localhost:5000/api/auth/signup",
+                {
+                    name,
+                    email,
+                    password
+                }
+            )
+
+            // Success message show karna
+            alert(response.data.message)
+
+            // Form fields empty karna
+            setName("")
+            setEmail("")
+            setPassword("")
+            setConfirmPassword("")
+
+        } catch (error) {
+
+            // Backend error message show karna
+            alert(
+                error.response?.data?.message ||
+                "Signup failed! Please try again."
+            )
+
+            console.error("Signup Error:", error)
+        }
     }
 
-    // Password match check karna
-    if (password !== confirmPassword) {
-        alert("Passwords do not match!");
-        return;
-    }
-
-    // Password length check karna
-    if (password.length < 8) {
-        alert("Password must be at least 8 characters!");
-        return;
-    }
-
-    // Successful validation
-    alert("Signup form validated successfully!");
-};
     return (
+
         <div className="min-h-screen bg-gray-950 flex items-center justify-center px-4">
 
             <div className="w-full max-w-md bg-gray-900 p-8 rounded-2xl border border-gray-800">
@@ -55,13 +90,13 @@ const handleSignup = (e) => {
                             Full Name
                         </label>
 
-                       <input
-    type="text"
-    placeholder="Enter your name"
-    value={name}
-    onChange={(e) => setName(e.target.value)}
-    className="w-full p-3 rounded-lg bg-gray-800 text-white border border-gray-700 focus:outline-none focus:border-purple-500"
-/>
+                        <input
+                            type="text"
+                            placeholder="Enter your name"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            className="w-full p-3 rounded-lg bg-gray-800 text-white border border-gray-700 focus:outline-none focus:border-purple-500"
+                        />
                     </div>
 
                     {/* Email */}
@@ -69,13 +104,14 @@ const handleSignup = (e) => {
                         <label className="text-gray-300 block mb-2">
                             Email Address
                         </label>
-                         <input
-    type="email"
-    placeholder="Enter your email"
-    value={email}
-    onChange={(e) => setEmail(e.target.value)}
-    className="w-full p-3 rounded-lg bg-gray-800 text-white border border-gray-700 focus:outline-none focus:border-purple-500"
-/>
+
+                        <input
+                            type="email"
+                            placeholder="Enter your email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            className="w-full p-3 rounded-lg bg-gray-800 text-white border border-gray-700 focus:outline-none focus:border-purple-500"
+                        />
                     </div>
 
                     {/* Password */}
@@ -83,13 +119,14 @@ const handleSignup = (e) => {
                         <label className="text-gray-300 block mb-2">
                             Password
                         </label>
-                         <input
-    type="password"
-    placeholder="Create password"
-    value={password}
-    onChange={(e) => setPassword(e.target.value)}
-    className="w-full p-3 rounded-lg bg-gray-800 text-white border border-gray-700 focus:outline-none focus:border-purple-500"
-/>
+
+                        <input
+                            type="password"
+                            placeholder="Create password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            className="w-full p-3 rounded-lg bg-gray-800 text-white border border-gray-700 focus:outline-none focus:border-purple-500"
+                        />
                     </div>
 
                     {/* Confirm Password */}
@@ -98,13 +135,13 @@ const handleSignup = (e) => {
                             Confirm Password
                         </label>
 
-                       <input
-    type="password"
-    placeholder="Confirm password"
-    value={confirmPassword}
-    onChange={(e) => setConfirmPassword(e.target.value)}
-    className="w-full p-3 rounded-lg bg-gray-800 text-white border border-gray-700 focus:outline-none focus:border-purple-500"
-/>
+                        <input
+                            type="password"
+                            placeholder="Confirm password"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            className="w-full p-3 rounded-lg bg-gray-800 text-white border border-gray-700 focus:outline-none focus:border-purple-500"
+                        />
                     </div>
 
                     {/* Submit Button */}

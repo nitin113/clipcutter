@@ -7,6 +7,7 @@ import Hero from './components/Hero'
 
 // Pages import karna
 import Signup from './pages/Signup'
+import Login from './pages/Login'
 
 function App() {
   return (
@@ -32,8 +33,14 @@ function App() {
             path="/signup"
             element={<Signup />}
           />
-
+          {/* Login Page */}
+           <Route
+            path="/login"
+            element={<Login />}
+          />
         </Routes>
+        {/* Login Page */}
+
 
       </div>
 
