@@ -1,6 +1,7 @@
 // React Router import kar rahe hain
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-
+import ProtectedRoute from './routes/ProtectedRoute'
+import Profile from './pages/Profile'
 // Components import karna
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
@@ -38,6 +39,17 @@ function App() {
             path="/login"
             element={<Login />}
           />
+          <Route
+    path="/profile"
+    element={
+        <ProtectedRoute>
+            <>
+                <Navbar />
+                <Profile />
+            </>
+        </ProtectedRoute>
+    }
+/>
         </Routes>
         {/* Login Page */}
 
