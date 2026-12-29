@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react'
+import axios from 'axios'
 
 function Hero() {
 
@@ -7,6 +8,8 @@ function Hero() {
 
   // Video ka preview URL store karenge
   const [videoURL, setVideoURL] = useState("")
+  // Video upload ka status store karenge
+const [uploadStatus, setUploadStatus] = useState("")
 
   // Video trimming ke liye Start aur End Time
   const [startTime, setStartTime] = useState(0)
@@ -14,6 +17,48 @@ function Hero() {
 
   // Video player ko access karne ke liye useRef
   const videoRef = useRef(null)
+  // Selected video ko backend par upload karenge
+const uploadVideo = async (file) => {
+
+  try {
+    // Upload status update karna
+    setUploadStatus("Uploading video...")
+
+    // FormData object create karna
+    const formData = new FormData()
+
+    // Video file ko video naam se add karna
+    formData.append("video", file)
+
+    // Local Storage se JWT token lena
+    const token = localStorage.getItem("token")
+
+    // Backend API ko video send karna
+    const response = await axios.post(
+      "http://localhost:5000/api/videos/upload",
+      formData,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    )
+
+    // Upload successful hone par
+    setUploadStatus("Video uploaded successfully! ✅")
+
+    console.log("Upload Response:", response.data)
+
+  } catch (error) {
+
+    // Upload fail hone par
+    console.log("Upload Error:", error)
+
+    setUploadStatus(
+      error.response?.data?.message || "Video upload failed!"
+    )
+  }
+}
 
   // Current video position ko Start Time set karenge
   const setStart = () => {
@@ -91,21 +136,29 @@ function Hero() {
           accept="video/*"
           className="block w-full text-sm text-gray-300"
           onChange={(event) => {
-            const file = event.target.files[0]
 
-            if (file) {
-              setVideoName(file.name)
+  // Selected video file lena
+  const file = event.target.files[0]
 
-              // Video ka temporary preview URL banayenge
-              const url = URL.createObjectURL(file)
+  if (file) {
 
-              setVideoURL(url)
+    // Video ka naam show karna
+    setVideoName(file.name)
 
-              // Nayi video upload hone par time reset karenge
-              setStartTime(0)
-              setEndTime(0)
-            }
-          }}
+    // Video ka preview URL banana
+    const url = URL.createObjectURL(file)
+
+    setVideoURL(url)
+
+    // Trimming time reset karna
+    setStartTime(0)
+    setEndTime(0)
+
+    // Backend par video upload karna
+    uploadVideo(file)
+  }
+}}
+          
         />
 
         {/* Selected Video Name */}
@@ -114,6 +167,12 @@ function Hero() {
             Selected: {videoName}
           </p>
         )}
+        {/* Video Upload Status */}
+{uploadStatus && (
+  <p className="text-green-400 mt-3">
+    {uploadStatus}
+  </p>
+)}
 
         {/* Video Preview */}
         {videoURL && (
