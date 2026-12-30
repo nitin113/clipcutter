@@ -10,6 +10,14 @@ function Hero() {
   const [videoURL, setVideoURL] = useState("")
   // Video upload ka status store karenge
 const [uploadStatus, setUploadStatus] = useState("")
+// Backend par uploaded video ka filename store karenge
+const [uploadedFilename, setUploadedFilename] = useState("")
+// Created clip ka filename store karenge
+// User ki created clips ki list store karenge
+const [createdClips, setCreatedClips] = useState([])
+
+// User ne kaunsi clip select ki hai
+const [selectedClip, setSelectedClip] = useState("")
 
   // Video trimming ke liye Start aur End Time
   const [startTime, setStartTime] = useState(0)
@@ -46,6 +54,8 @@ const uploadVideo = async (file) => {
 
     // Upload successful hone par
     setUploadStatus("Video uploaded successfully! ✅")
+    // Backend se mila unique filename save karna
+setUploadedFilename(response.data.video.filename)
 
     console.log("Upload Response:", response.data)
 
@@ -86,23 +96,116 @@ const uploadVideo = async (file) => {
   const clipDuration = Math.max(0, endTime - startTime)
 
   // Create Clip button ka function
-  const handleCreateClip = () => {
+  // ======================================
+// CREATE VIDEO CLIP USING FFMPEG
+// ======================================
 
-    // Check karo ki video upload hui hai ya nahi
-    if (!videoURL) {
-      alert("Please upload a video first!")
-      return
-    }
+const handleCreateClip = async () => {
 
-    // Check karo ki End Time, Start Time se bada hai ya nahi
-    if (endTime <= startTime) {
-      alert("End Time must be greater than Start Time!")
-      return
-    }
-
-    // Filhaal success message show hoga
-    alert("Your clip is ready for processing!")
+  // Check karo video upload hui hai ya nahi
+  if (!uploadedFilename) {
+    alert("Please upload a video first!")
+    return
   }
+
+  // Check karo Start aur End Time valid hain ya nahi
+  if (endTime <= startTime || startTime < 0) {
+    alert("Please enter valid Start and End Time!")
+    return
+  }
+
+  try {
+
+    // Local Storage se JWT token lena
+    const token = localStorage.getItem("token")
+
+    // Processing status show karna
+    setUploadStatus("Creating your clip... Please wait 🎬")
+
+    // Backend trimming API ko request bhejna
+    const response = await axios.post(
+      "http://localhost:5000/api/videos/trim",
+      {
+        filename: uploadedFilename,
+        startTime: startTime,
+        endTime: endTime
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    )
+
+    // Success message
+    setUploadStatus("Your clip has been created successfully! ✅")
+  // Nayi clip ko list mein add karna
+setCreatedClips((previousClips) => [
+  ...previousClips,
+  response.data.clip
+])
+
+// Nayi created clip ko automatically select karna
+setSelectedClip(response.data.clip.filename)
+
+    // Generated clip details console mein show karna
+    console.log("Generated Clip:", response.data)
+
+    alert("Your video clip has been created successfully!")
+
+  } catch (error) {
+
+    // Error handle karna
+    console.log("Clip Creation Error:", error)
+
+    setUploadStatus(
+      error.response?.data?.message || "Clip creation failed!"
+    )
+
+  }
+}
+// ======================================
+// DOWNLOAD CREATED VIDEO CLIP
+// ======================================
+
+const handleDownloadClip = async () => {
+  try {
+    const token = localStorage.getItem("token")
+
+    // Backend se clip download karna
+    const response = await axios.get(
+      `http://localhost:5000/api/videos/download/${selectedClip}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        },
+        responseType: "blob"
+      }
+    )
+
+    // Download ke liye temporary URL banana
+    const url = window.URL.createObjectURL(
+      new Blob([response.data])
+    )
+
+    // Download link create karna
+    const link = document.createElement("a")
+    link.href = url
+    link.download = selectedClip
+
+    // Download start karna
+    document.body.appendChild(link)
+    link.click()
+
+    // Temporary resources clean karna
+    link.remove()
+    window.URL.revokeObjectURL(url)
+
+  } catch (error) {
+    console.log("Download Error:", error)
+    alert("Video download failed!")
+  }
+}
 
   return (
     <section className="flex flex-col items-center text-center py-20 px-6 text-white">
@@ -144,6 +247,8 @@ const uploadVideo = async (file) => {
 
     // Video ka naam show karna
     setVideoName(file.name)
+    // Purani uploaded video ka filename reset karna
+setUploadedFilename("")
 
     // Video ka preview URL banana
     const url = URL.createObjectURL(file)
@@ -269,6 +374,61 @@ const uploadVideo = async (file) => {
                 >
                   Create Clip
                 </button>
+                {/* ================================== */}
+{/* CREATED CLIPS LIST */}
+{/* ================================== */}
+
+{createdClips.length > 0 && (
+
+  <div className="mt-6 w-full max-w-md mx-auto bg-gray-900 p-5 rounded-xl border border-gray-700">
+
+    <h2 className="text-xl font-bold text-white mb-4">
+      Your Created Clips 🎬
+    </h2>
+
+    {createdClips.map((clip, index) => (
+
+      <div
+        key={clip.filename}
+        className="flex items-center justify-between gap-3 p-3 mb-3 bg-gray-800 rounded-lg"
+      >
+
+        <label className="flex items-center gap-3 text-white cursor-pointer">
+
+          <input
+            type="radio"
+            name="selectedClip"
+            value={clip.filename}
+            checked={selectedClip === clip.filename}
+            onChange={() => setSelectedClip(clip.filename)}
+          />
+
+          <span>
+            Clip {index + 1}
+          </span>
+
+        </label>
+
+        <span className="text-sm text-gray-400">
+          {clip.duration} sec
+        </span>
+
+      </div>
+
+    ))}
+
+    <button
+      onClick={handleDownloadClip}
+      disabled={!selectedClip}
+      className="w-full mt-2 px-5 py-3 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white font-semibold rounded-lg"
+    >
+      Download Selected Clip ⬇️
+    </button>
+
+  </div>
+
+)}
+  
 
               </div>
 

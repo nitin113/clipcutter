@@ -8,8 +8,11 @@ const router = express.Router();
 const upload = require("../middleware/uploadMiddleware");
 
 // Video controller import karna
-const { uploadVideo } = require("../controllers/videoController");
-
+const {
+    uploadVideo,
+    trimVideo,
+    downloadClip
+} = require("../controllers/videoController");
 // Authentication middleware
 const protect = require("../middleware/authMiddleware");
 
@@ -20,6 +23,15 @@ router.post(
     upload.single("video"),
     uploadVideo
 );
+
+// ======================================
+// VIDEO TRIMMING ROUTE
+// ======================================
+
+// POST request se video clip generate karna
+router.post("/trim", protect, trimVideo);
+// Video clip download route
+router.get("/download/:filename", protect, downloadClip);
 
 // Routes export karna
 module.exports = router;
