@@ -11,18 +11,14 @@ const upload = require("../middleware/uploadMiddleware");
 const {
     uploadVideo,
     trimVideo,
-    downloadClip
+    downloadClip,
+    getMyClips
 } = require("../controllers/videoController");
 // Authentication middleware
 const protect = require("../middleware/authMiddleware");
 
 // Video Upload API
-router.post(
-    "/upload",
-    protect,
-    upload.single("video"),
-    uploadVideo
-);
+router.post( "/upload", protect, upload.single("video"), uploadVideo);
 
 // ======================================
 // VIDEO TRIMMING ROUTE
@@ -32,6 +28,8 @@ router.post(
 router.post("/trim", protect, trimVideo);
 // Video clip download route
 router.get("/download/:filename", protect, downloadClip);
+// Logged-in user ki clip history
+router.get("/my-clips", protect, getMyClips);
 
 // Routes export karna
 module.exports = router;

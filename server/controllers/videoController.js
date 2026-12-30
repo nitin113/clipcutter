@@ -15,6 +15,8 @@ const { spawn } = require("child_process");
 
 // Unique filename generate karne ke liye
 const { randomUUID } = require("crypto");
+// MongoDB Clip Model import karna
+const Clip = require("../models/clip");
 const uploadVideo = async (req, res) => {
 
     try {
@@ -151,32 +153,59 @@ const trimVideo = async (req, res) => {
         });
 
         // FFmpeg complete hone par
-        ffmpeg.on("close", (code) => {
+     // FFmpeg processing complete hone par
+ffmpeg.on("close", async (code) => {
 
-            if (code === 0) {
+    // Agar video successfully create hui
+    if (code === 0) {
 
-                return res.status(200).json({
-                    success: true,
-                    message: "Video clip created successfully!",
-                    clip: {
-                        filename: outputFilename,
-                        duration: duration
-                    }
-                });
+        try {
 
-            }
+            // MongoDB mein clip ka record save karna
+            const savedClip = await Clip.create({
+                user: req.user,
+                filename: outputFilename,
+                duration: duration
+            });
 
-            // Processing fail hone par incomplete file delete karna
+            // Success response bhejna
+            return res.status(200).json({
+                success: true,
+                message: "Video clip created and saved successfully!",
+
+                clip: {
+                    id: savedClip._id,
+                    filename: savedClip.filename,
+                    duration: savedClip.duration
+                }
+            });
+
+        } catch (error) {
+
+            console.log("Clip Database Error:", error);
+
+            // Database save fail hone par generated file delete karna
             if (fs.existsSync(outputPath)) {
                 fs.unlinkSync(outputPath);
             }
 
-            if (!res.headersSent) {
-                res.status(500).json({
-                    message: "Unable to create video clip!"
-                });
-            }
+            return res.status(500).json({
+                message: "Clip created but database save failed!"
+            });
+        }
+    }
+
+    // FFmpeg fail hone par
+    if (fs.existsSync(outputPath)) {
+        fs.unlinkSync(outputPath);
+    }
+
+    if (!res.headersSent) {
+        res.status(500).json({
+            message: "Unable to create video clip!"
         });
+    }
+});
 
     } catch (error) {
 
@@ -184,6 +213,34 @@ const trimVideo = async (req, res) => {
 
         res.status(500).json({
             message: "Something went wrong!"
+        });
+    }
+};
+// ======================================
+// GET USER'S CLIP HISTORY
+// ======================================
+
+const getMyClips = async (req, res) => {
+    try {
+
+        // Logged-in user ki saari clips find karna
+        const clips = await Clip.find({
+            user: req.user
+        }).sort({ createdAt: -1 });
+
+        // Clips response mein bhejna
+        res.status(200).json({
+            success: true,
+            totalClips: clips.length,
+            clips: clips
+        });
+
+    } catch (error) {
+
+        console.log("Clip History Error:", error);
+
+        res.status(500).json({
+            message: "Unable to fetch clip history!"
         });
     }
 };
@@ -228,4 +285,4 @@ const downloadClip = (req, res) => {
 };
 
 // Controller export karna
-module.exports = { uploadVideo, trimVideo, downloadClip };
+module.exports = { uploadVideo, trimVideo, downloadClip, getMyClips };
