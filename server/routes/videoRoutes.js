@@ -12,7 +12,9 @@ const {
     uploadVideo,
     trimVideo,
     downloadClip,
-    getMyClips
+    getMyClips,
+    getMyVideo,
+    streamMyVideo
 } = require("../controllers/videoController");
 // Authentication middleware
 const protect = require("../middleware/authMiddleware");
@@ -30,6 +32,10 @@ router.post("/trim", protect, trimVideo);
 router.get("/download/:filename", protect, downloadClip);
 // Logged-in user ki clip history
 router.get("/my-clips", protect, getMyClips);
+// Logged-in user ki uploaded video fetch karna
+router.get("/my-video", protect, getMyVideo);
+// Logged-in user ki uploaded video stream karna
+router.get("/stream", protect, streamMyVideo);
 
 // Routes export karna
 module.exports = router;

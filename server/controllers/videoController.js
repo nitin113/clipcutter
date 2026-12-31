@@ -17,6 +17,13 @@ const { spawn } = require("child_process");
 const { randomUUID } = require("crypto");
 // MongoDB Clip Model import karna
 const Clip = require("../models/clip");
+// MongoDB Video Model import karna
+const Video = require("../models/video");
+
+// =====================================
+// VIDEO UPLOAD CONTROLLER
+// =====================================
+
 const uploadVideo = async (req, res) => {
 
     try {
@@ -28,19 +35,46 @@ const uploadVideo = async (req, res) => {
             });
         }
 
+        // MongoDB mein user ki existing video check karna
+        const existingVideo = await Video.findOne({
+            user: req.user
+        });
+
+        // Agar pehle se video hai toh purani file delete karna
+        if (existingVideo) {
+
+            const oldVideoPath = path.join(
+                __dirname,
+                "../uploads",
+                existingVideo.filename
+            );
+
+            if (fs.existsSync(oldVideoPath)) {
+                fs.unlinkSync(oldVideoPath);
+            }
+
+            await Video.deleteOne({
+                _id: existingVideo._id
+            });
+        }
+
+        // Nayi video ki details MongoDB mein save karna
+        const savedVideo = await Video.create({
+
+            user: req.user,
+            filename: req.file.filename,
+            originalName: req.file.originalname,
+            size: req.file.size,
+            mimetype: req.file.mimetype
+
+        });
+
         // Successful upload response
-        res.status(201).json({
+        return res.status(201).json({
 
             success: true,
-
             message: "Video uploaded successfully!",
-
-            video: {
-                filename: req.file.filename,
-                originalName: req.file.originalname,
-                size: req.file.size,
-                mimetype: req.file.mimetype
-            }
+            video: savedVideo
 
         });
 
@@ -48,12 +82,49 @@ const uploadVideo = async (req, res) => {
 
         console.log("Video Upload Error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             message: "Video upload failed!"
         });
 
     }
 
+};
+// ======================================
+// GET USER'S UPLOADED VIDEO
+// ======================================
+
+const getMyVideo = async (req, res) => {
+
+    try {
+
+        // Logged-in user ki video MongoDB se find karna
+        const video = await Video.findOne({
+            user: req.user
+        });
+
+        // Agar video nahi mili
+        if (!video) {
+            return res.status(404).json({
+                success: false,
+                message: "No uploaded video found!"
+            });
+        }
+
+        // Video details response mein bhejna
+        res.status(200).json({
+            success: true,
+            video: video
+        });
+
+    } catch (error) {
+
+        console.log("Get Video Error:", error);
+
+        res.status(500).json({
+            message: "Unable to fetch uploaded video!"
+        });
+
+    }
 };
 // ======================================
 // VIDEO TRIMMING USING FFMPEG
@@ -164,6 +235,9 @@ ffmpeg.on("close", async (code) => {
             // MongoDB mein clip ka record save karna
             const savedClip = await Clip.create({
                 user: req.user,
+                  // Original video ka filename
+                 sourceVideo: filename,
+
                 filename: outputFilename,
                 duration: duration
             });
@@ -220,15 +294,34 @@ ffmpeg.on("close", async (code) => {
 // GET USER'S CLIP HISTORY
 // ======================================
 
+// ======================================
+// GET USER'S CLIP HISTORY
+// ======================================
+
 const getMyClips = async (req, res) => {
+
     try {
 
-        // Logged-in user ki saari clips find karna
-        const clips = await Clip.find({
+        // Logged-in user ki current uploaded video find karna
+        const video = await Video.findOne({
             user: req.user
+        });
+
+        // Agar user ki video nahi hai toh empty history bhejna
+        if (!video) {
+            return res.status(200).json({
+                success: true,
+                totalClips: 0,
+                clips: []
+            });
+        }
+
+        // Sirf current video se bani clips find karna
+        const clips = await Clip.find({
+            user: req.user,
+            sourceVideo: video.filename
         }).sort({ createdAt: -1 });
 
-        // Clips response mein bhejna
         res.status(200).json({
             success: true,
             totalClips: clips.length,
@@ -242,6 +335,56 @@ const getMyClips = async (req, res) => {
         res.status(500).json({
             message: "Unable to fetch clip history!"
         });
+
+    }
+};
+// ======================================
+// STREAM USER'S UPLOADED VIDEO
+// ======================================
+
+const streamMyVideo = async (req, res) => {
+
+    try {
+
+        // MongoDB se logged-in user ki video find karna
+        const video = await Video.findOne({
+            user: req.user
+        });
+
+        // Agar video nahi mili
+        if (!video) {
+            return res.status(404).json({
+                message: "Video not found!"
+            });
+        }
+
+        // Video ka actual file path
+        const videoPath = path.join(
+            __dirname,
+            "../uploads",
+            video.filename
+        );
+
+        // Check karo file exist karti hai ya nahi
+        if (!fs.existsSync(videoPath)) {
+            return res.status(404).json({
+                message: "Video file not found!"
+            });
+        }
+
+        // Video browser mein play karwana
+        res.setHeader("Content-Type", video.mimetype);
+
+        res.sendFile(videoPath);
+
+    } catch (error) {
+
+        console.log("Video Streaming Error:", error);
+
+        res.status(500).json({
+            message: "Unable to stream video!"
+        });
+
     }
 };
 // ======================================
@@ -285,4 +428,4 @@ const downloadClip = (req, res) => {
 };
 
 // Controller export karna
-module.exports = { uploadVideo, trimVideo, downloadClip, getMyClips };
+module.exports = { uploadVideo, trimVideo, downloadClip, getMyClips, getMyVideo, streamMyVideo};

@@ -25,6 +25,12 @@ function Hero() {
   const [startTime, setStartTime] = useState(0)
   const [endTime, setEndTime] = useState(0)
 
+  // Video upload progress percentage
+  const [uploadProgress, setUploadProgress] = useState(0)
+
+  // Video upload loading state
+  const [isUploading, setIsUploading] = useState(false)
+
   // Video player reference
   const videoRef = useRef(null)
 
@@ -72,44 +78,174 @@ function Hero() {
 
 
   // ======================================
+  // RESTORE UPLOADED VIDEO AFTER REFRESH
+  // ======================================
+
+  useEffect(() => {
+
+    let videoObjectURL = ""
+
+    const restoreMyVideo = async () => {
+
+      try {
+
+        // Login token lena
+        const token = localStorage.getItem("token")
+
+        if (!token) return
+
+        // MongoDB se video ki details fetch karna
+        const response = await axios.get(
+          "http://localhost:5000/api/videos/my-video",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+        const video = response.data.video
+
+        // Video ka actual file fetch karna
+        const videoResponse = await axios.get(
+          "http://localhost:5000/api/videos/stream",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            },
+            responseType: "blob"
+          }
+        )
+
+        // Browser mein video URL create karna
+        videoObjectURL = URL.createObjectURL(
+          new Blob([videoResponse.data], {
+            type: video.mimetype
+          })
+        )
+
+        // Video ki details state mein save karna
+        setVideoName(video.originalName)
+
+        setUploadedFilename(video.filename)
+
+        setVideoURL(videoObjectURL)
+
+        setStartTime(0)
+
+        setEndTime(0)
+
+        setUploadStatus("Previous video restored successfully! ✅")
+
+      } catch (error) {
+
+        // First time video upload nahi hui toh normal hai
+        if (error.response?.status !== 404) {
+          console.log("Video Restore Error:", error)
+        }
+
+      }
+
+    }
+
+    restoreMyVideo()
+
+    // Component remove hone par memory cleanup
+    return () => {
+
+      if (videoObjectURL) {
+        URL.revokeObjectURL(videoObjectURL)
+      }
+
+    }
+
+  }, [])
+
+
+  // ======================================
   // UPLOAD VIDEO TO BACKEND
   // ======================================
 
   const uploadVideo = async (file) => {
 
+    console.log("UPLOAD FUNCTION STARTED")
+
     try {
+
+      // Login token lena
+      const token = localStorage.getItem("token")
+
+      // Agar user login nahi hai
+      if (!token) {
+
+        setUploadStatus("Please login first to upload a video!")
+
+        return
+      }
+
+      // Upload start
+      setIsUploading(true)
+
+      setUploadProgress(0)
 
       setUploadStatus("Uploading video...")
 
+      // FormData create karna
       const formData = new FormData()
 
       formData.append("video", file)
 
-      const token = localStorage.getItem("token")
-
+      // Backend par video upload karna
       const response = await axios.post(
         "http://localhost:5000/api/videos/upload",
         formData,
         {
           headers: {
             Authorization: `Bearer ${token}`
+          },
+
+          // Upload progress track karna
+          onUploadProgress: (progressEvent) => {
+
+            if (progressEvent.total) {
+
+              const percent = Math.round(
+                (progressEvent.loaded * 100) / progressEvent.total
+              )
+
+              setUploadProgress(percent)
+
+            }
+
           }
         }
       )
 
-      setUploadStatus("Video uploaded successfully! ✅")
+      console.log("Upload API Response:", response.data)
+
+      // Upload successful
+      setUploadProgress(100)
 
       setUploadedFilename(response.data.video.filename)
 
-      console.log("Upload Response:", response.data)
+      setUploadStatus("Video uploaded successfully! ✅")
 
     } catch (error) {
 
       console.log("Upload Error:", error)
 
+      console.log("Upload Error Details:", error.message)
+
+      setUploadedFilename("")
+
       setUploadStatus(
         error.response?.data?.message || "Video upload failed!"
       )
+
+    } finally {
+
+      // Upload process complete
+      setIsUploading(false)
 
     }
 
@@ -162,13 +298,17 @@ function Hero() {
 
   const handleCreateClip = async () => {
 
-    if (!uploadedFilename) {
+    if (!uploadedFilename || isUploading) {
+
       alert("Please upload a video first!")
+
       return
     }
 
     if (endTime <= startTime || startTime < 0) {
+
       alert("Please enter valid Start and End Time!")
+
       return
     }
 
@@ -247,6 +387,7 @@ function Hero() {
       const link = document.createElement("a")
 
       link.href = url
+
       link.download = selectedClip
 
       document.body.appendChild(link)
@@ -277,6 +418,7 @@ function Hero() {
     <section className="flex flex-col items-center text-center py-20 px-6 text-white">
 
       {/* Main Heading */}
+
       <h1 className="text-5xl font-bold mb-6">
 
         Turn Long Videos Into
@@ -289,6 +431,7 @@ function Hero() {
 
 
       {/* Description */}
+
       <p className="text-gray-400 text-lg max-w-2xl mb-10">
 
         Create engaging short videos from your favourite content
@@ -318,23 +461,49 @@ function Hero() {
 
 
         {/* Hidden File Input */}
+
         <input
           type="file"
           accept="video/*"
           id="videoUpload"
           className="hidden"
+
           onChange={(event) => {
 
             const file = event.target.files[0]
 
             if (file) {
 
+              // Login token check karna
+              const token = localStorage.getItem("token")
+
+              // Agar user login nahi hai
+              if (!token) {
+
+                setVideoName("")
+
+                setUploadedFilename("")
+
+                setVideoURL("")
+
+                setUploadStatus("Please login first to upload a video!")
+
+                event.target.value = ""
+
+                return
+              }
+
+              // Login hone par video select karna
               setVideoName(file.name)
 
               setUploadedFilename("")
 
               setUploadStatus("")
 
+              // Upload progress reset
+              setUploadProgress(0)
+
+              // Local video preview
               const url = URL.createObjectURL(file)
 
               setVideoURL(url)
@@ -343,15 +512,18 @@ function Hero() {
 
               setEndTime(0)
 
+              // Backend par video upload
               uploadVideo(file)
 
             }
 
           }}
+
         />
 
 
         {/* Custom Choose Video Button */}
+
         <label
           htmlFor="videoUpload"
           className="inline-block cursor-pointer bg-purple-600 hover:bg-purple-700 text-white font-semibold px-8 py-3 rounded-xl transition duration-300 shadow-lg shadow-purple-500/20"
@@ -363,6 +535,7 @@ function Hero() {
 
 
         {/* Supported Formats */}
+
         <p className="text-gray-500 text-sm mt-5">
 
           Supported formats: MP4, MOV, AVI, MKV
@@ -371,6 +544,7 @@ function Hero() {
 
 
         {/* Selected Video Name */}
+
         {videoName && (
 
           <p className="text-purple-400 mt-5 font-medium break-all">
@@ -381,234 +555,278 @@ function Hero() {
 
         )}
 
-      
 
+        {/* ================================== */}
+        {/* VIDEO UPLOAD STATUS */}
+        {/* ================================== */}
 
-      {/* ================================== */}
-      {/* VIDEO UPLOAD STATUS */}
-      {/* ================================== */}
+        {uploadStatus && (
 
-      {uploadStatus && (
+          <p className={`mt-3 font-medium ${
+            uploadStatus.toLowerCase().includes("failed") ||
+            uploadStatus.toLowerCase().includes("error")
+              ? "text-red-400"
+              : "text-green-400"
+          }`}>
 
-        <p className={`mt-3 font-medium ${
-          uploadStatus.toLowerCase().includes("failed")
-            ? "text-red-400"
-            : "text-green-400"
-        }`}>
+            {uploadStatus}
 
-          {uploadStatus}
+          </p>
 
-        </p>
+        )}
 
-      )}
 
+        {/* ================================== */}
+        {/* UPLOAD PROGRESS BAR */}
+        {/* ================================== */}
 
-      {/* ================================== */}
-      {/* VIDEO PREVIEW */}
-      {/* ================================== */}
+        {isUploading && (
 
-      {videoURL && (
+          <div className="mt-4 w-full">
 
-        <div className="mt-6 w-full">
+            <p className="text-sm text-purple-400 mb-2">
 
-          <video
-            ref={videoRef}
-            src={videoURL}
-            controls
-            className="w-full max-w-xl mx-auto rounded-xl"
-          />
+              Uploading: {uploadProgress}%
 
+            </p>
 
-          {/* ================================== */}
-          {/* VIDEO TRIMMING SECTION */}
-          {/* ================================== */}
 
-          <div className="mt-8 w-full">
+            {/* Progress Bar */}
 
-            <h2 className="text-2xl font-bold mb-8">
+            <div className="w-full bg-gray-700 rounded-full h-2">
 
-              Trim Your Video ✂️
-
-            </h2>
-
-
-            {/* Start and End Time */}
-            <div className="grid grid-cols-2 gap-6 max-w-md mx-auto">
-
-
-              {/* START TIME */}
-              <div className="flex flex-col items-center gap-4">
-
-                <label className="text-gray-300">
-
-                  Start Time (Seconds)
-
-                </label>
-
-
-                <input
-                  type="number"
-                  min="0"
-                  value={startTime}
-                  onChange={(event) =>
-                    setStartTime(Number(event.target.value))
-                  }
-                  className="w-full p-3 rounded-lg bg-gray-800 border border-purple-500 text-white"
-                />
-
-
-                <button
-                  onClick={setStart}
-                  className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition"
-                >
-
-                  Set Start Time
-
-                </button>
-
-              </div>
-
-
-              {/* END TIME */}
-              <div className="flex flex-col items-center gap-4">
-
-                <label className="text-gray-300">
-
-                  End Time (Seconds)
-
-                </label>
-
-
-                <input
-                  type="number"
-                  min="0"
-                  value={endTime}
-                  onChange={(event) =>
-                    setEndTime(Number(event.target.value))
-                  }
-                  className="w-full p-3 rounded-lg bg-gray-800 border border-purple-500 text-white"
-                />
-
-
-                <button
-                  onClick={setEnd}
-                  className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition"
-                >
-
-                  Set End Time
-
-                </button>
-
-              </div>
-
-            </div>
-
-
-            {/* ================================== */}
-            {/* CLIP DURATION AND CREATE CLIP */}
-            {/* ================================== */}
-
-            <div className="flex flex-col items-center gap-5 mt-10">
-
-
-              <p className="text-gray-300 text-lg text-center">
-
-                Clip Duration:
-
-                <span className="text-green-400 font-bold">
-
-                  {" "}{clipDuration} seconds
-
-                </span>
-
-              </p>
-
-
-              <button
-                onClick={handleCreateClip}
-                className="px-10 py-3 bg-green-500 hover:bg-green-600 text-white font-bold rounded-lg transition"
-              >
-
-                Create Clip
-
-              </button>
-
-
-              {/* ================================== */}
-              {/* CREATED CLIPS LIST */}
-              {/* ================================== */}
-
-              {createdClips.length > 0 && (
-
-                <div className="mt-6 w-full max-w-md mx-auto bg-gray-900 p-5 rounded-xl border border-gray-700">
-
-                  <h2 className="text-xl font-bold text-white mb-4">
-
-                    Your Created Clips 🎬
-
-                  </h2>
-
-
-                  {createdClips.map((clip, index) => (
-
-                    <div
-                      key={clip.filename}
-                      className="flex items-center justify-between gap-3 p-3 mb-3 bg-gray-800 rounded-lg"
-                    >
-
-                      <label className="flex items-center gap-3 text-white cursor-pointer">
-
-                        <input
-                          type="radio"
-                          name="selectedClip"
-                          value={clip.filename}
-                          checked={selectedClip === clip.filename}
-                          onChange={() => setSelectedClip(clip.filename)}
-                        />
-
-                        <span>
-
-                          Clip {index + 1}
-
-                        </span>
-
-                      </label>
-
-
-                      <span className="text-sm text-gray-400">
-
-                        {clip.duration} sec
-
-                      </span>
-
-                    </div>
-
-                  ))}
-
-
-                  {/* DOWNLOAD BUTTON */}
-                  <button
-                    onClick={handleDownloadClip}
-                    disabled={!selectedClip}
-                    className="w-full mt-2 px-5 py-3 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white font-semibold rounded-lg"
-                  >
-
-                    Download Selected Clip ⬇️
-
-                  </button>
-
-                </div>
-
-              )}
+              <div
+                className="bg-purple-500 h-2 rounded-full transition-all duration-300"
+                style={{ width: `${uploadProgress}%` }}
+              ></div>
 
             </div>
 
           </div>
 
-        </div>
+        )}
 
-      )}
-    </div>
+
+        {/* ================================== */}
+        {/* VIDEO PREVIEW */}
+        {/* ================================== */}
+
+        {videoURL && (
+
+          <div className="mt-6 w-full">
+
+            <video
+              ref={videoRef}
+              src={videoURL}
+              controls
+              className="w-full max-w-xl mx-auto rounded-xl"
+            />
+
+
+            {/* ================================== */}
+            {/* VIDEO TRIMMING SECTION */}
+            {/* ================================== */}
+
+            <div className="mt-8 w-full">
+
+              <h2 className="text-2xl font-bold mb-8">
+
+                Trim Your Video ✂️
+
+              </h2>
+
+
+              {/* Start and End Time */}
+
+              <div className="grid grid-cols-2 gap-6 max-w-md mx-auto">
+
+
+                {/* START TIME */}
+
+                <div className="flex flex-col items-center gap-4">
+
+                  <label className="text-gray-300">
+
+                    Start Time (Seconds)
+
+                  </label>
+
+
+                  <input
+                    type="number"
+                    min="0"
+                    value={startTime}
+                    onChange={(event) =>
+                      setStartTime(Number(event.target.value))
+                    }
+                    className="w-full p-3 rounded-lg bg-gray-800 border border-purple-500 text-white"
+                  />
+
+
+                  <button
+                    onClick={setStart}
+                    className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition"
+                  >
+
+                    Set Start Time
+
+                  </button>
+
+                </div>
+
+
+                {/* END TIME */}
+
+                <div className="flex flex-col items-center gap-4">
+
+                  <label className="text-gray-300">
+
+                    End Time (Seconds)
+
+                  </label>
+
+
+                  <input
+                    type="number"
+                    min="0"
+                    value={endTime}
+                    onChange={(event) =>
+                      setEndTime(Number(event.target.value))
+                    }
+                    className="w-full p-3 rounded-lg bg-gray-800 border border-purple-500 text-white"
+                  />
+
+
+                  <button
+                    onClick={setEnd}
+                    className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition"
+                  >
+
+                    Set End Time
+
+                  </button>
+
+                </div>
+
+              </div>
+
+
+              {/* ================================== */}
+              {/* CLIP DURATION AND CREATE CLIP */}
+              {/* ================================== */}
+
+              <div className="flex flex-col items-center gap-5 mt-10">
+
+
+                <p className="text-gray-300 text-lg text-center">
+
+                  Clip Duration:
+
+                  <span className="text-green-400 font-bold">
+
+                    {" "}{clipDuration} seconds
+
+                  </span>
+
+                </p>
+
+
+                {/* CREATE CLIP BUTTON */}
+
+                <button
+                  onClick={handleCreateClip}
+                  disabled={!uploadedFilename || isUploading}
+                  className="px-10 py-3 bg-green-500 hover:bg-green-600 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-bold rounded-lg transition"
+                >
+
+                  {isUploading
+                    ? "Uploading Video..."
+                    : uploadedFilename
+                      ? "Create Clip"
+                      : "Upload Video First"
+                  }
+
+                </button>
+
+
+                {/* ================================== */}
+                {/* CREATED CLIPS LIST */}
+                {/* ================================== */}
+
+                {createdClips.length > 0 && (
+
+                  <div className="mt-6 w-full max-w-md mx-auto bg-gray-900 p-5 rounded-xl border border-gray-700">
+
+                    <h2 className="text-xl font-bold text-white mb-4">
+
+                      Your Created Clips 🎬
+
+                    </h2>
+
+
+                    {createdClips.map((clip, index) => (
+
+                      <div
+                        key={clip.filename}
+                        className="flex items-center justify-between gap-3 p-3 mb-3 bg-gray-800 rounded-lg"
+                      >
+
+                        <label className="flex items-center gap-3 text-white cursor-pointer">
+
+                          <input
+                            type="radio"
+                            name="selectedClip"
+                            value={clip.filename}
+                            checked={selectedClip === clip.filename}
+                            onChange={() => setSelectedClip(clip.filename)}
+                          />
+
+                          <span>
+
+                            Clip {index + 1}
+
+                          </span>
+
+                        </label>
+
+
+                        <span className="text-sm text-gray-400">
+
+                          {clip.duration} sec
+
+                        </span>
+
+                      </div>
+
+                    ))}
+
+
+                    {/* DOWNLOAD BUTTON */}
+
+                    <button
+                      onClick={handleDownloadClip}
+                      disabled={!selectedClip}
+                      className="w-full mt-2 px-5 py-3 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white font-semibold rounded-lg"
+                    >
+
+                      Download Selected Clip ⬇️
+
+                    </button>
+
+                  </div>
+
+                )}
+
+              </div>
+
+            </div>
+
+          </div>
+
+        )}
+
+      </div>
+
     </section>
 
   )

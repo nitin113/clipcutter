@@ -21,7 +21,12 @@ const clipSchema = new mongoose.Schema({
     duration: {
         type: Number,
         required: true
-    }
+    },
+    // Original uploaded video ka filename
+    sourceVideo: {
+    type: String,
+    required: true
+},
 
 }, {
     // Created aur Updated date automatically save hongi
