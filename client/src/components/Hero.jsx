@@ -182,7 +182,9 @@ function Hero() {
 
         return
       }
-
+// Nayi video upload hone par purani clips clear karna
+setCreatedClips([])
+setSelectedClip("")
       // Upload start
       setIsUploading(true)
 
