@@ -681,9 +681,77 @@ const downloadClip = (req, res) => {
     }
    
 };
+// ======================================
+// DELETE INDIVIDUAL CLIP
+// ======================================
+
+const deleteClip = async (req, res) => {
+
+    try {
+
+        // URL se clip ID lena
+        const { id } = req.params;
+
+        // Logged-in user ki clip find karna
+        const clip = await Clip.findOne({
+            _id: id,
+            user: req.user
+        });
+
+        // Agar clip nahi mili
+        if (!clip) {
+
+            return res.status(404).json({
+                success: false,
+                message: "Clip not found!"
+            });
+
+        }
+
+        // Clip file ka path banana
+        const clipPath = path.join(
+            __dirname,
+            "../clips",
+            clip.filename
+        );
+
+        // Actual video file delete karna
+        if (fs.existsSync(clipPath)) {
+
+            fs.unlinkSync(clipPath);
+
+        }
+
+        // MongoDB se clip record delete karna
+        await Clip.deleteOne({
+            _id: clip._id
+        });
+
+        // Success response
+        return res.status(200).json({
+
+            success: true,
+            message: "Clip deleted successfully!"
+
+        });
+
+    } catch (error) {
+
+        console.log("Delete Clip Error:", error);
+
+        return res.status(500).json({
+
+            success: false,
+            message: "Clip deletion failed!"
+
+        });
+
+    }
+
+};
 // Existing clip ko edit karne ka function
 
 
 
 // Controller export karna
-module.exports = { uploadVideo, trimVideo, downloadClip, getMyClips, getMyVideo, streamMyVideo,deleteMyVideo,editClip };
+module.exports = { uploadVideo, trimVideo, downloadClip, getMyClips, getMyVideo, streamMyVideo,deleteMyVideo,editClip, deleteClip };

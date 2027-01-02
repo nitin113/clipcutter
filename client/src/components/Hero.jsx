@@ -500,6 +500,60 @@ const handleSaveEditedClip = async () => {
     }
 
   }
+  // ======================================
+// DELETE INDIVIDUAL CLIP
+// ======================================
+
+const handleDeleteClip = async (clip) => {
+
+  // User se confirmation lena
+  const confirmDelete = window.confirm(
+    "Are you sure you want to delete this clip?"
+  )
+
+  if (!confirmDelete) {
+    return
+  }
+
+  try {
+
+    const token = localStorage.getItem("token")
+
+    // Backend Delete API call
+    await axios.delete(
+      `http://localhost:5000/api/videos/clips/${clip._id}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    )
+
+    // Deleted clip ko list se remove karna
+    setCreatedClips((previousClips) =>
+      previousClips.filter(
+        (item) => item._id !== clip._id
+      )
+    )
+
+    // Agar deleted clip selected thi
+    if (selectedClip === clip.filename) {
+      setSelectedClip("")
+    }
+
+    setUploadStatus("Clip deleted successfully! 🗑️")
+
+  } catch (error) {
+
+    console.log("Delete Clip Error:", error)
+
+    setUploadStatus(
+      error.response?.data?.message || "Clip deletion failed!"
+    )
+
+  }
+
+}
 
 
   // ======================================
@@ -958,6 +1012,14 @@ const handleSaveEditedClip = async () => {
   className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm transition"
 >
   Edit ✏️
+</button>
+{/* DELETE CLIP BUTTON */}
+
+<button
+  onClick={() => handleDeleteClip(clip)}
+  className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm transition"
+>
+  Delete 🗑️
 </button>
 
         </div>

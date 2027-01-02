@@ -16,7 +16,8 @@ const {
     getMyVideo,
     streamMyVideo,
     deleteMyVideo,
-    editClip
+    editClip,
+    deleteClip,
 } = require("../controllers/videoController");
 // Authentication middleware
 const protect = require("../middleware/authMiddleware");
@@ -41,6 +42,8 @@ router.get("/stream", protect, streamMyVideo);
 router.delete("/delete/:filename", protect, deleteMyVideo);
 // Existing clip edit karne ka route
 router.put("/clips/:id", protect, editClip);
+// Individual clip delete route
+router.delete("/clips/:id", protect, deleteClip);
 
 // Routes export karna
 module.exports = router;
