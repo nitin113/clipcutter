@@ -22,6 +22,17 @@ const clipSchema = new mongoose.Schema({
         type: Number,
         required: true
     },
+    // Clip ka starting time
+startTime: {
+    type: Number,
+    required: true
+},
+
+// Clip ka ending time
+endTime: {
+    type: Number,
+    required: true
+},
     // Original uploaded video ka filename
     sourceVideo: {
     type: String,

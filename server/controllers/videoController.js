@@ -19,10 +19,9 @@ const { randomUUID } = require("crypto");
 const Clip = require("../models/clip");
 // MongoDB Video Model import karna
 const Video = require("../models/video");
-
-// =====================================
-// VIDEO UPLOAD CONTROLLER
-// =====================================
+// ======================================
+// UPLOAD VIDEO CONTROLLER
+// ======================================
 
 const uploadVideo = async (req, res) => {
 
@@ -30,19 +29,50 @@ const uploadVideo = async (req, res) => {
 
         // Check karo video upload hui hai ya nahi
         if (!req.file) {
+
             return res.status(400).json({
+                success: false,
                 message: "Please upload a video!"
             });
+
         }
 
-        // MongoDB mein user ki existing video check karna
+        // Logged-in user ki existing video find karna
         const existingVideo = await Video.findOne({
             user: req.user
         });
 
-        // Agar pehle se video hai toh purani file delete karna
+        // Agar existing video hai
         if (existingVideo) {
 
+            // Purani video se bani clips find karna
+            const oldClips = await Clip.find({
+                user: req.user,
+                sourceVideo: existingVideo.filename
+            });
+
+            // Purani clips ki files delete karna
+            oldClips.forEach((clip) => {
+
+                const oldClipPath = path.join(
+                    __dirname,
+                    "../clips",
+                    clip.filename
+                );
+
+                if (fs.existsSync(oldClipPath)) {
+                    fs.unlinkSync(oldClipPath);
+                }
+
+            });
+
+            // MongoDB se purane clips delete karna
+            await Clip.deleteMany({
+                user: req.user,
+                sourceVideo: existingVideo.filename
+            });
+
+            // Purani video ki file delete karna
             const oldVideoPath = path.join(
                 __dirname,
                 "../uploads",
@@ -53,58 +83,14 @@ const uploadVideo = async (req, res) => {
                 fs.unlinkSync(oldVideoPath);
             }
 
+            // MongoDB se purani video ka record delete karna
             await Video.deleteOne({
                 _id: existingVideo._id
             });
-// Agar pehle se video hai toh purani video aur clips delete karna
-if (existingVideo) {
 
-    // 1. Purani video se bani clips find karna
-    const oldClips = await Clip.find({
-        user: req.user,
-        sourceVideo: existingVideo.filename
-    });
-
-    // 2. Clips ki actual files delete karna
-    oldClips.forEach((clip) => {
-
-        const oldClipPath = path.join(
-            __dirname,
-            "../clips",
-            clip.filename
-        );
-
-        if (fs.existsSync(oldClipPath)) {
-            fs.unlinkSync(oldClipPath);
         }
 
-    });
-
-    // 3. MongoDB se purane clips ke records delete karna
-    await Clip.deleteMany({
-        user: req.user,
-        sourceVideo: existingVideo.filename
-    });
-
-    // 4. Purani video ki actual file delete karna
-    const oldVideoPath = path.join(
-        __dirname,
-        "../uploads",
-        existingVideo.filename
-    );
-
-    if (fs.existsSync(oldVideoPath)) {
-        fs.unlinkSync(oldVideoPath);
-    }
-
-    // 5. MongoDB se purani video ka record delete karna
-    await Video.deleteOne({
-        _id: existingVideo._id
-    });
-
-}
-
-        // Nayi video ki details MongoDB mein save karna
+        // Nayi video MongoDB mein save karna
         const savedVideo = await Video.create({
 
             user: req.user,
@@ -115,7 +101,7 @@ if (existingVideo) {
 
         });
 
-        // Successful upload response
+        // Successful response
         return res.status(201).json({
 
             success: true,
@@ -123,19 +109,23 @@ if (existingVideo) {
             video: savedVideo
 
         });
-    }
-    } 
-    catch (error) {
+
+    } catch (error) {
 
         console.log("Video Upload Error:", error);
 
         return res.status(500).json({
+
+            success: false,
             message: "Video upload failed!"
+
         });
 
     }
 
 };
+
+
 // ======================================
 // GET USER'S UPLOADED VIDEO
 // ======================================
@@ -176,7 +166,7 @@ const getMyVideo = async (req, res) => {
 // ======================================
 // VIDEO TRIMMING USING FFMPEG
 // ======================================
-
+// Video ko trim karke nayi clip create karna
 const trimVideo = async (req, res) => {
 
     try {
@@ -184,7 +174,6 @@ const trimVideo = async (req, res) => {
         // Request se video filename aur time lena
         const { filename, startTime, endTime } = req.body;
 
-        // Start aur End Time ko number mein convert karna
         const start = Number(startTime);
         const end = Number(endTime);
 
@@ -195,7 +184,6 @@ const trimVideo = async (req, res) => {
             });
         }
 
-        // Time validation
         if (start < 0 || end <= start) {
             return res.status(400).json({
                 message: "Invalid start or end time!"
@@ -210,13 +198,8 @@ const trimVideo = async (req, res) => {
         }
 
         // Uploaded video ka path
-        const inputPath = path.join(
-            __dirname,
-            "../uploads",
-            filename
-        );
+        const inputPath = path.join(__dirname, "../uploads", filename);
 
-        // Check karna ki video exist karti hai ya nahi
         if (!fs.existsSync(inputPath)) {
             return res.status(404).json({
                 message: "Uploaded video not found!"
@@ -226,41 +209,30 @@ const trimVideo = async (req, res) => {
         // Unique output filename
         const outputFilename = `${randomUUID()}.mp4`;
 
-        // Generated clip ka path
         const outputPath = path.join(
             __dirname,
             "../clips",
             outputFilename
         );
 
-        // Clip duration calculate karna
         const duration = end - start;
 
         // FFmpeg process start karna
         const ffmpeg = spawn(ffmpegPath, [
-
             "-y",
-
             "-ss", String(start),
-
             "-i", inputPath,
-
             "-t", String(duration),
-
             "-c:v", "libx264",
             "-preset", "veryfast",
             "-crf", "23",
-
             "-c:a", "aac",
-
             "-movflags", "+faststart",
-
             outputPath
         ]);
 
-        // FFmpeg error handle karna
+        // FFmpeg error
         ffmpeg.on("error", (error) => {
-
             console.log("FFmpeg Error:", error);
 
             if (!res.headersSent) {
@@ -271,62 +243,51 @@ const trimVideo = async (req, res) => {
         });
 
         // FFmpeg complete hone par
-     // FFmpeg processing complete hone par
-ffmpeg.on("close", async (code) => {
+        ffmpeg.on("close", async (code) => {
 
-    // Agar video successfully create hui
-    if (code === 0) {
+            if (code === 0) {
 
-        try {
+                try {
 
-            // MongoDB mein clip ka record save karna
-            const savedClip = await Clip.create({
-                user: req.user,
-                  // Original video ka filename
-                 sourceVideo: filename,
+                    const savedClip = await Clip.create({
+                        user: req.user,
+                        sourceVideo: filename,
+                        filename: outputFilename,
+                        duration: duration,
+                        startTime: start,
+                        endTime: end
+                    });
 
-                filename: outputFilename,
-                duration: duration
-            });
+                    return res.status(200).json({
+                        success: true,
+                        message: "Video clip created successfully!",
+                        clip: savedClip
+                    });
 
-            // Success response bhejna
-            return res.status(200).json({
-                success: true,
-                message: "Video clip created and saved successfully!",
+                } catch (error) {
 
-                clip: {
-                    id: savedClip._id,
-                    filename: savedClip.filename,
-                    duration: savedClip.duration
+                    console.log("Clip Database Error:", error);
+
+                    if (fs.existsSync(outputPath)) {
+                        fs.unlinkSync(outputPath);
+                    }
+
+                    return res.status(500).json({
+                        message: "Clip database save failed!"
+                    });
                 }
-            });
+            }
 
-        } catch (error) {
-
-            console.log("Clip Database Error:", error);
-
-            // Database save fail hone par generated file delete karna
             if (fs.existsSync(outputPath)) {
                 fs.unlinkSync(outputPath);
             }
 
-            return res.status(500).json({
-                message: "Clip created but database save failed!"
-            });
-        }
-    }
-
-    // FFmpeg fail hone par
-    if (fs.existsSync(outputPath)) {
-        fs.unlinkSync(outputPath);
-    }
-
-    if (!res.headersSent) {
-        res.status(500).json({
-            message: "Unable to create video clip!"
+            if (!res.headersSent) {
+                res.status(500).json({
+                    message: "Unable to create video clip!"
+                });
+            }
         });
-    }
-});
 
     } catch (error) {
 
@@ -337,6 +298,175 @@ ffmpeg.on("close", async (code) => {
         });
     }
 };
+// Existing clip ko edit karne ka function
+const editClip = async (req, res) => {
+
+    try {
+
+        // New start aur end time lena
+        const { startTime, endTime } = req.body;
+
+        // Existing clip find karna
+        const clip = await Clip.findOne({
+            _id: req.params.id,
+            user: req.user
+        });
+
+        // Clip nahi mili
+        if (!clip) {
+            return res.status(404).json({
+                success: false,
+                message: "Clip not found!"
+            });
+        }
+
+        // Time ko number mein convert karna
+        const start = Number(startTime);
+        const end = Number(endTime);
+
+        // Time validation
+        if (
+            !Number.isFinite(start) ||
+            !Number.isFinite(end) ||
+            start < 0 ||
+            end <= start
+        ) {
+            return res.status(400).json({
+                message: "Invalid start or end time!"
+            });
+        }
+
+        // Original uploaded video ka path
+        const inputPath = path.join(
+            __dirname,
+            "../uploads",
+            clip.sourceVideo
+        );
+
+        // Original video exist karti hai ya nahi
+        if (!fs.existsSync(inputPath)) {
+            return res.status(404).json({
+                message: "Original video not found!"
+            });
+        }
+
+        // New unique filename
+        const newFilename = `${randomUUID()}.mp4`;
+
+        // New clip ka path
+        const outputPath = path.join(
+            __dirname,
+            "../clips",
+            newFilename
+        );
+
+        // New duration calculate karna
+        const duration = end - start;
+
+        // FFmpeg start karna
+        const ffmpeg = spawn(ffmpegPath, [
+            "-y",
+            "-ss", String(start),
+            "-i", inputPath,
+            "-t", String(duration),
+            "-c:v", "libx264",
+            "-preset", "veryfast",
+            "-crf", "23",
+            "-c:a", "aac",
+            "-movflags", "+faststart",
+            outputPath
+        ]);
+
+        // FFmpeg error
+        ffmpeg.on("error", (error) => {
+
+            console.log("Edit FFmpeg Error:", error);
+
+            if (!res.headersSent) {
+                res.status(500).json({
+                    message: "Clip editing failed!"
+                });
+            }
+        });
+
+        // FFmpeg complete hone par
+        ffmpeg.on("close", async (code) => {
+
+            // Agar FFmpeg successful hai
+            if (code === 0) {
+
+                try {
+
+                    // Purani clip ka path
+                    const oldClipPath = path.join(
+                        __dirname,
+                        "../clips",
+                        clip.filename
+                    );
+
+                    // Database mein clip update karna
+                    clip.filename = newFilename;
+                    clip.startTime = start;
+                    clip.endTime = end;
+                    clip.duration = duration;
+
+                    await clip.save();
+
+                    // Database update hone ke baad purani file delete karna
+                    if (fs.existsSync(oldClipPath)) {
+                        fs.unlinkSync(oldClipPath);
+                    }
+
+                    return res.status(200).json({
+                        success: true,
+                        message: "Clip updated successfully!",
+                        clip: {
+                            id: clip._id,
+                            filename: clip.filename,
+                            duration: clip.duration,
+                            startTime: clip.startTime,
+                            endTime: clip.endTime
+                        }
+                    });
+
+                } catch (error) {
+
+                    console.log("Edit Database Error:", error);
+
+                    // Database fail hone par new file delete karna
+                    if (fs.existsSync(outputPath)) {
+                        fs.unlinkSync(outputPath);
+                    }
+
+                    return res.status(500).json({
+                        message: "Clip database update failed!"
+                    });
+                }
+            }
+
+            // FFmpeg fail hone par
+            if (fs.existsSync(outputPath)) {
+                fs.unlinkSync(outputPath);
+            }
+
+            if (!res.headersSent) {
+                res.status(500).json({
+                    message: "Unable to edit clip!"
+                });
+            }
+        });
+
+    } catch (error) {
+
+        console.log("Edit Clip Error:", error);
+
+        res.status(500).json({
+            message: "Something went wrong!"
+        });
+    }
+};
+
+
 
 // ======================================
 // GET USER'S CLIP HISTORY
@@ -549,8 +679,11 @@ const downloadClip = (req, res) => {
             message: "Video download failed!"
         });
     }
+   
 };
+// Existing clip ko edit karne ka function
+
+
 
 // Controller export karna
-module.exports = { uploadVideo, trimVideo, downloadClip, getMyClips, getMyVideo, streamMyVideo,deleteMyVideo
-};
+module.exports = { uploadVideo, trimVideo, downloadClip, getMyClips, getMyVideo, streamMyVideo,deleteMyVideo,editClip };

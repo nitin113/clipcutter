@@ -3,38 +3,39 @@ import axios from 'axios'
 
 function Hero() {
 
-  // Selected video ka naam
-  const [videoName, setVideoName] = useState("")
+// Selected video ka naam
+const [videoName, setVideoName] = useState("")
 
-  // Video preview URL
-  const [videoURL, setVideoURL] = useState("")
+// Video preview URL
+const [videoURL, setVideoURL] = useState("")
 
-  // Upload status
-  const [uploadStatus, setUploadStatus] = useState("")
+// Upload status
+const [uploadStatus, setUploadStatus] = useState("")
 
-  // Backend uploaded video filename
-  const [uploadedFilename, setUploadedFilename] = useState("")
+// Backend uploaded video filename
+const [uploadedFilename, setUploadedFilename] = useState("")
 
-  // User ki created clips
-  const [createdClips, setCreatedClips] = useState([])
+// User ki created clips
+const [createdClips, setCreatedClips] = useState([])
 
-  // Selected clip
-  const [selectedClip, setSelectedClip] = useState("")
+// Selected clip
+const [selectedClip, setSelectedClip] = useState("")
 
-  // Start aur End Time
-  const [startTime, setStartTime] = useState(0)
-  const [endTime, setEndTime] = useState(0)
+// Currently editing clip
+const [editingClip, setEditingClip] = useState(null)
 
-  // Video upload progress percentage
-  const [uploadProgress, setUploadProgress] = useState(0)
+// Start aur End Time
+const [startTime, setStartTime] = useState(0)
+const [endTime, setEndTime] = useState(0)
 
-  // Video upload loading state
-  const [isUploading, setIsUploading] = useState(false)
+// Video upload progress percentage
+const [uploadProgress, setUploadProgress] = useState(0)
 
-  // Video player reference
-  const videoRef = useRef(null)
+// Video upload loading state
+const [isUploading, setIsUploading] = useState(false)
 
-
+// Video player reference
+const videoRef = useRef(null)
   // ======================================
   // FETCH CLIP HISTORY FROM MONGODB
   // ======================================
@@ -244,13 +245,12 @@ setSelectedClip("")
         error.response?.data?.message || "Video upload failed!"
       )
 
-    } finally {
-
+    } 
+       finally{
       // Upload process complete
       setIsUploading(false)
 
     }
-
   }
 
 
@@ -360,6 +360,97 @@ setSelectedClip("")
     }
 
   }
+  // ======================================
+// EDIT EXISTING CLIP
+// ======================================
+
+const handleEditClip = (clip) => {
+
+  // Selected clip ko editing mode mein set karna
+  setEditingClip(clip)
+
+  // Clip ka previous Start Time set karna
+  setStartTime(clip.startTime || 0)
+
+  // Clip ka previous End Time set karna
+  setEndTime(clip.endTime || 0)
+
+  // Editing status show karna
+  setUploadStatus("Editing your selected clip ✏️")
+
+  // Console mein selected clip check karna
+  console.log("Editing Clip:", clip)
+}
+  // ======================================
+// SAVE EDITED CLIP
+// ======================================
+
+const handleSaveEditedClip = async () => {
+
+  // Check karna ki clip editing mode mein hai
+  if (!editingClip) {
+    alert("Please select a clip to edit!")
+    return
+  }
+
+  // Start aur End Time validate karna
+  if (startTime < 0 || endTime <= startTime) {
+    alert("Please enter valid Start and End Time!")
+    return
+  }
+
+  try {
+
+    const token = localStorage.getItem("token")
+
+    setUploadStatus("Updating your clip... Please wait 🎬")
+
+    // Backend Edit API call
+    const response = await axios.put(
+      `http://localhost:5000/api/videos/clips/${editingClip._id}`,
+      {
+        startTime: startTime,
+        endTime: endTime
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }
+    )
+
+    // Updated clip list mein replace karna
+    setCreatedClips((previousClips) =>
+      previousClips.map((clip) =>
+        clip._id === editingClip._id
+          ? { ...clip, ...response.data.clip }
+          : clip
+      )
+    )
+
+    // Updated clip select karna
+    setSelectedClip(response.data.clip.filename)
+
+    // Editing mode band karna
+    setEditingClip(null)
+
+    setUploadStatus("Clip updated successfully! ✅")
+
+    alert("Your clip has been updated successfully!")
+
+  } catch (error) {
+
+    console.log("Edit Clip Error:", error)
+
+    setUploadStatus(
+      error.response?.data?.message || "Clip editing failed!"
+    )
+
+  }
+
+}
+
+
 
 
   // ======================================
@@ -676,215 +767,228 @@ setSelectedClip("")
 >
     Delete Video
 </button>
+{/* ================================== */}
+{/* VIDEO TRIMMING SECTION */}
+{/* ================================== */}
 
+<div className="mt-8 w-full">
+
+  {/* Heading */}
+  <h2 className="text-2xl font-bold mb-8">
+    Trim Your Video ✂️
+  </h2>
+
+
+  {/* ================================== */}
+  {/* START AND END TIME */}
+  {/* ================================== */}
+
+  <div className="grid grid-cols-2 gap-6 max-w-md mx-auto">
+
+    {/* START TIME */}
+    <div className="flex flex-col items-center gap-4">
 
-            {/* ================================== */}
-            {/* VIDEO TRIMMING SECTION */}
-            {/* ================================== */}
+      <label className="text-gray-300">
+        Start Time (Seconds)
+      </label>
 
-            <div className="mt-8 w-full">
+      <input
+        type="number"
+        min="0"
+        value={startTime}
+        onChange={(event) =>
+          setStartTime(Number(event.target.value))
+        }
+        className="w-full p-3 rounded-lg bg-gray-800 border border-purple-500 text-white"
+      />
+
+      <button
+        onClick={setStart}
+        className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition"
+      >
+        Set Start Time
+      </button>
 
-              <h2 className="text-2xl font-bold mb-8">
+    </div>
 
-                Trim Your Video ✂️
 
-              </h2>
+    {/* END TIME */}
+    <div className="flex flex-col items-center gap-4">
 
+      <label className="text-gray-300">
+        End Time (Seconds)
+      </label>
 
-              {/* Start and End Time */}
+      <input
+        type="number"
+        min="0"
+        value={endTime}
+        onChange={(event) =>
+          setEndTime(Number(event.target.value))
+        }
+        className="w-full p-3 rounded-lg bg-gray-800 border border-purple-500 text-white"
+      />
 
-              <div className="grid grid-cols-2 gap-6 max-w-md mx-auto">
+      <button
+        onClick={setEnd}
+        className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition"
+      >
+        Set End Time
+      </button>
 
+    </div>
 
-                {/* START TIME */}
+  </div>
 
-                <div className="flex flex-col items-center gap-4">
 
-                  <label className="text-gray-300">
+  {/* ================================== */}
+  {/* CLIP DURATION AND CREATE CLIP */}
+  {/* ================================== */}
 
-                    Start Time (Seconds)
+  <div className="flex flex-col items-center gap-5 mt-10">
 
-                  </label>
+    {/* Clip Duration */}
+    <p className="text-gray-300 text-lg text-center">
 
+      Clip Duration:
 
-                  <input
-                    type="number"
-                    min="0"
-                    value={startTime}
-                    onChange={(event) =>
-                      setStartTime(Number(event.target.value))
-                    }
-                    className="w-full p-3 rounded-lg bg-gray-800 border border-purple-500 text-white"
-                  />
+      <span className="text-green-400 font-bold">
+        {" "}{clipDuration} seconds
+      </span>
 
+    </p>
 
-                  <button
-                    onClick={setStart}
-                    className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition"
-                  >
 
-                    Set Start Time
+    {/* CREATE CLIP BUTTON */}
+    <button
+  onClick={editingClip ? handleSaveEditedClip : handleCreateClip}
+  disabled={!uploadedFilename || isUploading}
+  className={`px-10 py-3 ${
+    editingClip
+      ? "bg-blue-600 hover:bg-blue-700"
+      : "bg-green-500 hover:bg-green-600"
+  } disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-bold rounded-lg transition`}
+>
+  {isUploading
+    ? "Please Wait..."
+    : editingClip
+      ? "Save Edited Clip ✏️"
+      : uploadedFilename
+        ? "Create Clip"
+        : "Upload Video First"
+  }
+  {/* CANCEL EDIT BUTTON */}
 
-                  </button>
+{editingClip && (
 
-                </div>
+  <button
+    onClick={() => {
 
+      // Editing mode cancel karna
+      setEditingClip(null)
 
-                {/* END TIME */}
+      // Time reset karna
+      setStartTime(0)
+      setEndTime(0)
 
-                <div className="flex flex-col items-center gap-4">
+      // Status clear karna
+      setUploadStatus("Editing cancelled!")
 
-                  <label className="text-gray-300">
+    }}
+    className="px-8 py-3 bg-gray-600 hover:bg-gray-700 text-white font-semibold rounded-lg transition"
+  >
+    Cancel Edit ❌
+  </button>
 
-                    End Time (Seconds)
+)}
+</button>
 
-                  </label>
+  </div>
 
 
-                  <input
-                    type="number"
-                    min="0"
-                    value={endTime}
-                    onChange={(event) =>
-                      setEndTime(Number(event.target.value))
-                    }
-                    className="w-full p-3 rounded-lg bg-gray-800 border border-purple-500 text-white"
-                  />
+  {/* ================================== */}
+  {/* CREATED CLIPS LIST */}
+  {/* ================================== */}
 
+  {createdClips.length > 0 && (
 
-                  <button
-                    onClick={setEnd}
-                    className="w-full py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition"
-                  >
+    <div className="mt-6 w-full max-w-md mx-auto bg-gray-900 p-5 rounded-xl border border-gray-700">
 
-                    Set End Time
+      {/* Heading */}
+      <h2 className="text-xl font-bold text-white mb-4">
+        Your Created Clips 🎬
+      </h2>
 
-                  </button>
 
-                </div>
+      {/* All Created Clips */}
+      {createdClips.map((clip, index) => (
 
-              </div>
+        <div
+          key={clip.filename}
+          className="flex items-center justify-between gap-3 p-3 mb-3 bg-gray-800 rounded-lg"
+        >
 
+          {/* Select Clip */}
+          <label className="flex items-center gap-3 text-white cursor-pointer">
 
-              {/* ================================== */}
-              {/* CLIP DURATION AND CREATE CLIP */}
-              {/* ================================== */}
+            <input
+              type="radio"
+              name="selectedClip"
+              value={clip.filename}
+              checked={selectedClip === clip.filename}
+              onChange={() => setSelectedClip(clip.filename)}
+            />
 
-              <div className="flex flex-col items-center gap-5 mt-10">
+            <span>
+              Clip {index + 1}
+            </span>
 
+          </label>
 
-                <p className="text-gray-300 text-lg text-center">
 
-                  Clip Duration:
+          {/* Duration */}
+          <span className="text-sm text-gray-400">
+            {clip.duration} sec
+          </span>
 
-                  <span className="text-green-400 font-bold">
 
-                    {" "}{clipDuration} seconds
+          {/* Edit Button */}
+          <button
+  onClick={() => handleEditClip(clip)}
+  className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm transition"
+>
+  Edit ✏️
+</button>
 
-                  </span>
+        </div>
 
-                </p>
+      ))}
 
 
-                {/* CREATE CLIP BUTTON */}
+      {/* DOWNLOAD SELECTED CLIP */}
+      <button
+        onClick={handleDownloadClip}
+        disabled={!selectedClip}
+        className="w-full mt-2 px-5 py-3 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-semibold rounded-lg transition"
+      >
+        Download Selected Clip ⬇️
+      </button>
 
-                <button
-                  onClick={handleCreateClip}
-                  disabled={!uploadedFilename || isUploading}
-                  className="px-10 py-3 bg-green-500 hover:bg-green-600 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-bold rounded-lg transition"
-                >
+    </div>
 
-                  {isUploading
-                    ? "Uploading Video..."
-                    : uploadedFilename
-                      ? "Create Clip"
-                      : "Upload Video First"
-                  }
+  )}
 
-                </button>
+</div>
 
+</div>
 
-                {/* ================================== */}
-                {/* CREATED CLIPS LIST */}
-                {/* ================================== */}
+)}
 
-                {createdClips.length > 0 && (
+</div>
 
-                  <div className="mt-6 w-full max-w-md mx-auto bg-gray-900 p-5 rounded-xl border border-gray-700">
+</section>
 
-                    <h2 className="text-xl font-bold text-white mb-4">
-
-                      Your Created Clips 🎬
-
-                    </h2>
-
-
-                    {createdClips.map((clip, index) => (
-
-                      <div
-                        key={clip.filename}
-                        className="flex items-center justify-between gap-3 p-3 mb-3 bg-gray-800 rounded-lg"
-                      >
-
-                        <label className="flex items-center gap-3 text-white cursor-pointer">
-
-                          <input
-                            type="radio"
-                            name="selectedClip"
-                            value={clip.filename}
-                            checked={selectedClip === clip.filename}
-                            onChange={() => setSelectedClip(clip.filename)}
-                          />
-
-                          <span>
-
-                            Clip {index + 1}
-
-                          </span>
-
-                        </label>
-
-
-                        <span className="text-sm text-gray-400">
-
-                          {clip.duration} sec
-
-                        </span>
-
-                      </div>
-
-                    ))}
-
-
-                    {/* DOWNLOAD BUTTON */}
-
-                    <button
-                      onClick={handleDownloadClip}
-                      disabled={!selectedClip}
-                      className="w-full mt-2 px-5 py-3 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white font-semibold rounded-lg"
-                    >
-
-                      Download Selected Clip ⬇️
-
-                    </button>
-
-                  </div>
-
-                )}
-
-              </div>
-
-            </div>
-
-          </div>
-
-        )}
-
-      </div>
-
-    </section>
-
-  )
+)
 
 }
 
