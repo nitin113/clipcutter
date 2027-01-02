@@ -14,7 +14,8 @@ const {
     downloadClip,
     getMyClips,
     getMyVideo,
-    streamMyVideo
+    streamMyVideo,
+    deleteMyVideo
 } = require("../controllers/videoController");
 // Authentication middleware
 const protect = require("../middleware/authMiddleware");
@@ -36,6 +37,8 @@ router.get("/my-clips", protect, getMyClips);
 router.get("/my-video", protect, getMyVideo);
 // Logged-in user ki uploaded video stream karna
 router.get("/stream", protect, streamMyVideo);
+// Uploaded video delete karne ki API
+router.delete("/my-video", protect, deleteMyVideo);
 
 // Routes export karna
 module.exports = router;

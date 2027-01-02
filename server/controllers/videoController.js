@@ -56,7 +56,53 @@ const uploadVideo = async (req, res) => {
             await Video.deleteOne({
                 _id: existingVideo._id
             });
+// Agar pehle se video hai toh purani video aur clips delete karna
+if (existingVideo) {
+
+    // 1. Purani video se bani clips find karna
+    const oldClips = await Clip.find({
+        user: req.user,
+        sourceVideo: existingVideo.filename
+    });
+
+    // 2. Clips ki actual files delete karna
+    oldClips.forEach((clip) => {
+
+        const oldClipPath = path.join(
+            __dirname,
+            "../clips",
+            clip.filename
+        );
+
+        if (fs.existsSync(oldClipPath)) {
+            fs.unlinkSync(oldClipPath);
         }
+
+    });
+
+    // 3. MongoDB se purane clips ke records delete karna
+    await Clip.deleteMany({
+        user: req.user,
+        sourceVideo: existingVideo.filename
+    });
+
+    // 4. Purani video ki actual file delete karna
+    const oldVideoPath = path.join(
+        __dirname,
+        "../uploads",
+        existingVideo.filename
+    );
+
+    if (fs.existsSync(oldVideoPath)) {
+        fs.unlinkSync(oldVideoPath);
+    }
+
+    // 5. MongoDB se purani video ka record delete karna
+    await Video.deleteOne({
+        _id: existingVideo._id
+    });
+
+}
 
         // Nayi video ki details MongoDB mein save karna
         const savedVideo = await Video.create({
@@ -77,8 +123,9 @@ const uploadVideo = async (req, res) => {
             video: savedVideo
 
         });
-
-    } catch (error) {
+    }
+    } 
+    catch (error) {
 
         console.log("Video Upload Error:", error);
 
@@ -290,9 +337,6 @@ ffmpeg.on("close", async (code) => {
         });
     }
 };
-// ======================================
-// GET USER'S CLIP HISTORY
-// ======================================
 
 // ======================================
 // GET USER'S CLIP HISTORY
@@ -388,6 +432,86 @@ const streamMyVideo = async (req, res) => {
     }
 };
 // ======================================
+// DELETE UPLOADED VIDEO
+// ======================================
+
+const deleteMyVideo = async (req, res) => {
+
+    try {
+
+        // Logged-in user ki video find karna
+        const video = await Video.findOne({
+            user: req.user
+        });
+
+        // Agar video nahi mili
+        if (!video) {
+            return res.status(404).json({
+                success: false,
+                message: "No uploaded video found!"
+            });
+        }
+
+        // Video se related clips find karna
+        const clips = await Clip.find({
+            user: req.user,
+            sourceVideo: video.filename
+        });
+
+        // Actual clip files delete karna
+        clips.forEach((clip) => {
+
+            const clipPath = path.join(
+                __dirname,
+                "../clips",
+                clip.filename
+            );
+
+            if (fs.existsSync(clipPath)) {
+                fs.unlinkSync(clipPath);
+            }
+
+        });
+
+        // MongoDB se clips delete karna
+        await Clip.deleteMany({
+            user: req.user,
+            sourceVideo: video.filename
+        });
+
+        // Actual uploaded video file delete karna
+        const videoPath = path.join(
+            __dirname,
+            "../uploads",
+            video.filename
+        );
+
+        if (fs.existsSync(videoPath)) {
+            fs.unlinkSync(videoPath);
+        }
+
+        // MongoDB se video record delete karna
+        await Video.deleteOne({
+            _id: video._id
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Video and its clips deleted successfully!"
+        });
+
+    } catch (error) {
+
+        console.log("Delete Video Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to delete video!"
+        });
+
+    }
+};
+// ======================================
 // DOWNLOAD CREATED VIDEO CLIP
 // ======================================
 
@@ -428,4 +552,5 @@ const downloadClip = (req, res) => {
 };
 
 // Controller export karna
-module.exports = { uploadVideo, trimVideo, downloadClip, getMyClips, getMyVideo, streamMyVideo};
+module.exports = { uploadVideo, trimVideo, downloadClip, getMyClips, getMyVideo, streamMyVideo,deleteMyVideo
+};

@@ -623,6 +623,59 @@ setSelectedClip("")
               controls
               className="w-full max-w-xl mx-auto rounded-xl"
             />
+            {/* Delete Video Button */}
+<button
+    onClick={async () => {
+
+        // Delete karne se pehle confirmation
+        const confirmDelete = window.confirm(
+            "Are you sure you want to delete this video and all its clips?"
+        );
+
+        if (!confirmDelete) return;
+
+        try {
+
+            const token = localStorage.getItem("token");
+
+            // Backend Delete API call
+            const response = await axios.delete(
+                "http://localhost:5000/api/videos/my-video",
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            // Frontend se video details clear karna
+            setVideoName("");
+            setUploadedFilename("");
+            setVideoURL("");
+            setCreatedClips([]);
+            setSelectedClip("");
+            setStartTime(0);
+            setEndTime(0);
+            setUploadStatus("Video deleted successfully! ✅");
+
+            // File input reset
+            document.getElementById("videoUpload").value = "";
+
+        } catch (error) {
+
+            console.log("Delete Video Error:", error);
+
+            setUploadStatus(
+                error.response?.data?.message || "Video deletion failed!"
+            );
+
+        }
+
+    }}
+    className="mt-5 bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-xl font-semibold transition"
+>
+    Delete Video
+</button>
 
 
             {/* ================================== */}
